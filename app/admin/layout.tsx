@@ -29,7 +29,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
 
   return (
     <SiteDocument showCredit={false} lang={lang} dir={dirOf(lang)} className={`h-full antialiased ${plexArabic.variable} ${arefRuqaa.variable}`}>
-      <body className="min-h-full bg-[#f7f6f5] font-sans text-zinc-900 antialiased">
+      <body className="admin-ui min-h-full bg-[#f7f6f5] font-sans text-zinc-900 antialiased">
         <AdminI18nProvider lang={lang}>
           {!admin ? (
             children
