@@ -6,7 +6,7 @@
  *   images, fonts, icons       stale-while-revalidate, capped
  *   admin, api, checkout, account/auth, RSC  never cached
  */
-const VERSION = "v2";
+const VERSION = "v3";
 const PRECACHE = `zds-precache-${VERSION}`;
 const PAGES = `zds-pages-${VERSION}`;
 const STATIC = `zds-static-${VERSION}`;
@@ -21,6 +21,7 @@ const PRECACHE_URLS = [
   "/icons/icon-512.png",
   "/fonts/myriadpro-regular.woff",
   "/fonts/vip-hakm-light.woff",
+  "/fonts/vip-hakm-light-bold.woff",
   "/fonts/autography.woff",
 ];
 const LIMITS = { [PAGES]: 40, [MEDIA]: 160 };

@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { preload } from "react-dom";
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import Header from "@/components/Header";
@@ -51,6 +52,8 @@ export default async function SiteLayout({ children, params }: LayoutProps<"/[la
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const [site, rates] = await Promise.all([getSite(), getRates()]);
+  // all storefront text is set in VIP Hakm: fetch it with the page so text does not appear in a fallback first
+  for (const face of ["vip-hakm-light", "vip-hakm-light-bold"]) preload(`/fonts/${face}.woff`, { as: "font", type: "font/woff", crossOrigin: "anonymous" });
 
   return (
     <SiteDocument lang={lang} dir={dirOf(lang)} className={`h-full antialiased ${plexArabic.variable} ${arefRuqaa.variable}`} siteName={site.name}>
