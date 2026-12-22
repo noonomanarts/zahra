@@ -243,5 +243,7 @@ export function Pagination({ page, pages, total, perPage, href, labels }: { page
 
 /** Bilingual values posted by <LField name="x" />. */
 export function readL(formData: FormData, name: string): L {
-  return { en: String(formData.get(`${name}_en`) ?? "").trim(), ar: String(formData.get(`${name}_ar`) ?? "").trim() };
+  // browsers send line breaks as CRLF; stored text uses "\n" only (the Markdown marker depends on it)
+  const read = (lang: "en" | "ar") => String(formData.get(`${name}_${lang}`) ?? "").replace(/\r\n?/g, "\n").trim();
+  return { en: read("en"), ar: read("ar") };
 }
