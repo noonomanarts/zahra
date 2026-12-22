@@ -15,7 +15,7 @@ import { nextSku } from "@/lib/sku";
 import type { ProductKind } from "@/db/schema";
 import { readL } from "@/components/admin/ui";
 
-export type ProductFormState = { error?: string; ok?: string; sku?: string; digitalFiles?: { id: string; name: string; size: number }[] };
+export type ProductFormState = { error?: string; ok?: string; sku?: string; images?: string[]; digitalFiles?: { id: string; name: string; size: number }[] };
 
 const num = (v: FormDataEntryValue | null) => {
   const s = String(v ?? "").trim();
@@ -138,7 +138,10 @@ export async function saveProduct(_prev: ProductFormState, formData: FormData): 
     if (tagIds.length) await tx.insert(schema.productTags).values(tagIds.map((tagId) => ({ productId: pid, tagId })));
     return pid;
   });
-  if (!productId) return { error: e.notFound };
+  if (!productId) {
+    await Promise.all(uploaded.map((f) => deletePrivateFile(f.file)));
+    return { error: e.notFound };
+  }
 
   await Promise.all(removedFiles.map((f) => deletePrivateFile(f.file)));
   await audit(admin, "product.saved", { type: kind, id: productId, label: name.en });
@@ -146,7 +149,7 @@ export async function saveProduct(_prev: ProductFormState, formData: FormData): 
   if (kind === "workshop") revalidatePath("/admin/workshops", "layout");
   // a new workshop continues with its lessons and files
   if (!id) redirect(kind === "workshop" ? `/admin/workshops/${productId}?created=1` : `/admin/products/${productId}?created=1`);
-  return { ok: kind === "workshop" ? t.workshops.detailsSaved : t.products.saved, sku, digitalFiles: digitalFiles.map(({ id, name, size }) => ({ id, name, size })) };
+  return { ok: kind === "workshop" ? t.workshops.detailsSaved : t.products.saved, sku, images, digitalFiles: digitalFiles.map(({ id, name, size }) => ({ id, name, size })) };
 }
 
 export async function deleteProduct(formData: FormData) {
