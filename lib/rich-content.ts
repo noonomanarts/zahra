@@ -3,12 +3,17 @@ import sanitizeHtml from "sanitize-html";
 import { localizeHref, type Locale } from "./i18n/config";
 
 // An explicit format marker keeps old HTML unchanged in storage until the owner edits it.
-export const MARKDOWN_PREFIX = "<!-- zahra:markdown -->\n";
-export const isMarkdown = (source: string) => source.startsWith(MARKDOWN_PREFIX);
-export const markdownSource = (source: string) => isMarkdown(source) ? source.slice(MARKDOWN_PREFIX.length) : source;
+const MARKER = "<!-- zahra:markdown -->";
+export const MARKDOWN_PREFIX = `${MARKER}\n`;
+// Browsers post form text with CRLF line breaks, so a saved marker may be followed by "\r\n" (or, after an
+// edit of such a row, be there twice). Only the marker itself decides the format.
+export const isMarkdown = (source: string) => source.startsWith(MARKER);
+export const markdownSource = (source: string) =>
+  isMarkdown(source) ? source.replace(/^(?:<!-- zahra:markdown -->(?:\r\n?|\n)?)+/, "").replace(/\r\n?/g, "\n") : source;
 export const storeMarkdown = (source: string) => source ? MARKDOWN_PREFIX + source : "";
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const parser = new Marked({ gfm: true, breaks: false, renderer: { html: ({ text }) => escape(text) } });
+// breaks: a line break typed in the editor stays a line break on the page
+const parser = new Marked({ gfm: true, breaks: true, renderer: { html: ({ text }) => escape(text) } });
 
 /** Shared by public rendering and admin preview. No scripts, raw Markdown HTML, unsafe URLs or embeds. */
 export function renderRichContent(source: string, lang: Locale = "en", preview = false) {

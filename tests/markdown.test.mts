@@ -33,3 +33,15 @@ test("Markdown formatting respects selected text and multiline lists", () => {
   assert.equal(markdownCommand(list.insert,0,list.insert.length,'task').insert,'one\ntwo');
   assert.equal(editableMarkdown(storeMarkdown('**نص**')),'**نص**');
 });
+test("a description posted by a browser form (CRLF line breaks) is still Markdown", () => {
+  const typed = "**Pattern Details**\n- Size: 20 cm\n- Colours: 12\n\nPlease _note_:\n1. One\n2. Two\nSecond line";
+  const expected = renderRichContent(storeMarkdown(typed));
+  for (const tag of ["<strong>Pattern Details</strong>", "<ul>", "<li>Size: 20 cm</li>", "<ol>", "<em>note</em>", "Two<br />Second line"]) assert(expected.includes(tag), tag);
+  // what the form sends, and what an edit of such a row used to store (the marker twice)
+  const posted = storeMarkdown(typed).replace(/\n/g, "\r\n");
+  const doubled = storeMarkdown(posted);
+  for (const stored of [posted, doubled]) {
+    assert.equal(renderRichContent(stored), expected);
+    assert.equal(editableMarkdown(stored), typed);
+  }
+});
