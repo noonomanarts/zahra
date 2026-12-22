@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- admin previews, including local object URLs */
 import DigitalFiles, { type SavedFile } from "./DigitalFiles";
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { useAdminI18n } from "@/components/admin/AdminI18n";
 import { Card, Field, FormMessage, LField, btnCls, inputCls } from "@/components/admin/ui";
 import { CheckItem, ToggleField } from "@/components/admin/motion";
@@ -12,6 +12,13 @@ import { Tip } from "@/components/admin/motion";
 import { pick } from "@/lib/i18n/config";
 import type { AdminProduct, AdminTerm } from "@/lib/data";
 import { saveProduct, type ProductFormState } from "./actions";
+
+// the same limits the server applies; checked here first so a refused upload never costs the other edits
+const MAX_DIGITAL_FILE = 25 * 1024 * 1024;
+const MAX_IMAGE = 8 * 1024 * 1024;
+// a little under the 30 MB a request may carry (next.config.ts)
+const MAX_REQUEST = 28 * 1024 * 1024;
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"];
 
 type Props = { product?: AdminProduct; categories: AdminTerm[]; tags: AdminTerm[]; notice?: string; kind?: "product" | "workshop"; skus: Record<"digital" | "product" | "workshop", string> };
 
@@ -31,6 +38,15 @@ export default function ProductForm({ product, categories, tags, notice, kind = 
     setSavedFiles(state.digitalFiles);
     if (state.digitalFiles) setDigitalFiles(state.digitalFiles);
   }
+  // the same for images: the uploads of this save now have an address and belong to the saved list
+  const [savedImages, setSavedImages] = useState(state.images);
+  if (state.images !== savedImages) {
+    setSavedImages(state.images);
+    if (state.images) {
+      setImages(state.images);
+      setNewFiles([]);
+    }
+  }
   const [skuAuto, setSkuAuto] = useState(!product?.sku);
   const [skuManual, setSkuManual] = useState(product?.sku ?? "");
   // once saved the SKU is fixed: show what was stored, not the number after it
@@ -45,6 +61,29 @@ export default function ProductForm({ product, categories, tags, notice, kind = 
   const sku = skuAuto ? skus[kind === "workshop" ? "workshop" : digital ? "digital" : "product"] : skuManual;
   const termName = (term: AdminTerm) => pick({ en: term.name, ar: term.nameAr }, lang);
 
+  // A problem found before sending; it is replaced by the server's answer on the next save.
+  const [problem, setProblem] = useState<string>();
+  const formRef = useRef<HTMLFormElement>(null);
+  const firstState = useRef(state);
+  // Only a successful save starts the form over from the stored values (and empties the file pickers).
+  // After a refused save everything typed and every chosen file stays, so it can be corrected and sent again.
+  useEffect(() => {
+    if (state.ok && state !== firstState.current) formRef.current?.reset();
+  }, [state]);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    // sent by hand: a form posted through `action` is reset by React even when the save was refused
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const files = (name: string) => data.getAll(name).filter((f): f is File => f instanceof File && f.size > 0);
+    const badFile = files("newDigitalFiles").find((f) => !/\.(pdf|zip)$/i.test(f.name) || f.size > MAX_DIGITAL_FILE);
+    const badImage = files("newImages").find((f) => !IMAGE_TYPES.includes(f.type) || f.size > MAX_IMAGE);
+    const total = [...files("newDigitalFiles"), ...files("newImages")].reduce((sum, f) => sum + f.size, 0);
+    const found = badFile ? p.errors.digitalFile(badFile.name) : badImage ? p.errors.image(badImage.name) : total > MAX_REQUEST ? p.errors.tooLarge : undefined;
+    setProblem(found);
+    if (!found) startTransition(() => action(data));
+  }
+
   const move = (i: number, dir: -1 | 1) =>
     setImages((list) => {
       const next = [...list];
@@ -53,7 +92,7 @@ export default function ProductForm({ product, categories, tags, notice, kind = 
     });
 
   return (
-    <form action={action} className="grid gap-6 xl:grid-cols-[1fr_320px]">
+    <form ref={formRef} action={action} onSubmit={submit} className="grid gap-6 xl:grid-cols-[1fr_320px]">
       {product && <input type="hidden" name="id" value={product.id} />}
       <input type="hidden" name="images" value={JSON.stringify(images)} />
       <input type="hidden" name="kind" value={kind} />
@@ -174,7 +213,7 @@ export default function ProductForm({ product, categories, tags, notice, kind = 
             {kind === "product" && <ToggleField name="digital" label={p.digital} defaultChecked={product?.digital ?? false} onCheckedChange={setDigital} />}
           </div>
           <div className="mt-5 space-y-3">
-            <FormMessage state={state} />
+            <FormMessage state={problem ? { error: problem } : state} />
             <button disabled={pending} className={`${btnCls} w-full`}>{pending ? t.common.saving : kind === "workshop" ? t.workshops.saveDetails : p.saveProduct}</button>
           </div>
         </Card>

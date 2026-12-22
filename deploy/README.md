@@ -72,7 +72,9 @@ not be deployed. Compare manifest hashes and counts again after SSH transfer.
 
 Verify container health, `/api/health`, both locales, a known product, sitemap,
 admin sign-in, and an upload if any. Check the actual HTTPS hostname without disabling
-certificate validation. Compare restored DB counts with the transfer manifest and
+certificate validation. A request may carry up to 30 MB (`next.config.ts`); the
+reverse proxy in front of the container must allow at least that (`client_max_body_size`
+on nginx), or saving a product with a larger file is refused before it reaches the app. Compare restored DB counts with the transfer manifest and
 confirm Noon's public endpoint and container baseline remain unchanged.
 
 For rollback, stop only Zahra and select the previous release/image. Do not overwrite

@@ -50,6 +50,9 @@ const nextConfig: NextConfig = {
     // uploads go through Server Actions: product images, workshop files (admin) and the
     // Customized Pattern / Print My Design attachments (max 25 MB per request, checked in lib/requests.ts)
     serverActions: { bodySizeLimit: "30mb" },
+    // every page passes proxy.ts, which buffers the request body: without the same limit here anything
+    // above the 10 MB default is cut off and the upload (and everything saved with it) fails
+    proxyClientMaxBodySize: "30mb",
     // the store ([lang]) and the admin have separate root layouts
     globalNotFound: true,
   },
